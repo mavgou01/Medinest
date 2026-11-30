@@ -20,7 +20,7 @@ void main() {
     await tester.pumpWidget(const MediNestApp());
 
     await tapTab(tester, 'Medications');
-    expect(find.text('No medications yet'), findsOneWidget);
+    expect(find.text('My Medications'), findsOneWidget);
 
     await tapTab(tester, 'Appointments');
     expect(find.text('No appointments yet'), findsOneWidget);
