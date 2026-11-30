@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/main_shell.dart';
 import 'theme/app_theme.dart';
 
 class MediNestApp extends StatelessWidget {
@@ -12,7 +12,7 @@ class MediNestApp extends StatelessWidget {
       title: 'MediNest',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const HomeScreen(),
+      home: const MainShell(),
     );
   }
 }
