@@ -4,11 +4,13 @@ import '../data/appointment_repository.dart';
 import '../models/appointment.dart';
 import '../utils/appointment_validator.dart';
 import '../utils/date_format.dart';
+import '../widgets/coming_soon.dart';
 
 class AddAppointmentScreen extends StatefulWidget {
-  const AddAppointmentScreen({super.key, this.repository});
+  const AddAppointmentScreen({super.key, this.repository, this.appointment});
 
   final AppointmentRepository? repository;
+  final Appointment? appointment;
 
   @override
   State<AddAppointmentScreen> createState() => _AddAppointmentScreenState();
@@ -16,27 +18,41 @@ class AddAppointmentScreen extends StatefulWidget {
 
 class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _doctorController = TextEditingController();
-  DateTime? _date;
-  TimeOfDay? _time;
+  late final _doctorController =
+      TextEditingController(text: widget.appointment?.doctorName);
+  late final _specialtyController =
+      TextEditingController(text: widget.appointment?.specialty);
+  late final _notesController =
+      TextEditingController(text: widget.appointment?.notes);
+  late DateTime? _date = widget.appointment?.dateTime;
+  late TimeOfDay? _time = widget.appointment == null
+      ? null
+      : TimeOfDay.fromDateTime(widget.appointment!.dateTime);
   String? _scheduleError;
   bool _saving = false;
 
   late final AppointmentRepository _repository =
       widget.repository ?? AppointmentRepository();
 
+  bool get _isEditing => widget.appointment != null;
+
   @override
   void dispose() {
     _doctorController.dispose();
+    _specialtyController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
   Future<void> _pickDate() async {
     final today = DateTime.now();
+    final firstDate = DateTime(today.year, today.month, today.day);
+    var initial = _date ?? today;
+    if (initial.isBefore(firstDate)) initial = firstDate;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date ?? today,
-      firstDate: DateTime(today.year, today.month, today.day),
+      initialDate: initial,
+      firstDate: firstDate,
       lastDate: DateTime(today.year + 2),
     );
     if (picked == null) return;
@@ -58,6 +74,11 @@ class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
     });
   }
 
+  String? _optional(TextEditingController controller) {
+    final value = controller.text.trim();
+    return value.isEmpty ? null : value;
+  }
+
   Future<void> _save() async {
     final formIsValid = _formKey.currentState!.validate();
     final scheduleError = AppointmentValidator.schedule(_date, _time);
@@ -66,7 +87,10 @@ class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
 
     setState(() => _saving = true);
     final appointment = Appointment(
+      id: widget.appointment?.id,
       doctorName: _doctorController.text.trim(),
+      specialty: _optional(_specialtyController),
+      location: widget.appointment?.location,
       dateTime: DateTime(
         _date!.year,
         _date!.month,
@@ -74,10 +98,15 @@ class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
         _time!.hour,
         _time!.minute,
       ),
+      notes: _optional(_notesController),
     );
 
     try {
-      await _repository.insert(appointment);
+      if (_isEditing) {
+        await _repository.update(appointment);
+      } else {
+        await _repository.insert(appointment);
+      }
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (_) {
@@ -97,7 +126,9 @@ class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
     final date = _date;
     final time = _time;
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Appointment')),
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit Appointment' : 'Add Appointment'),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -106,11 +137,20 @@ class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
             TextFormField(
               controller: _doctorController,
               decoration: const InputDecoration(
-                labelText: 'Doctor',
+                labelText: "Doctor's name *",
                 hintText: 'e.g. Dr. Georgiou',
               ),
               textCapitalization: TextCapitalization.words,
               validator: AppointmentValidator.doctor,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _specialtyController,
+              decoration: const InputDecoration(
+                labelText: 'Specialty (optional)',
+                hintText: 'e.g. General Practice',
+              ),
+              textCapitalization: TextCapitalization.sentences,
             ),
             const SizedBox(height: 16),
             OutlinedButton.icon(
@@ -136,10 +176,32 @@ class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Appointment reminder'),
+              subtitle: const Text('Remind me 24 hours before.'),
+              value: false,
+              onChanged: (_) =>
+                  showComingSoon(context, 'Appointment reminders'),
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _notesController,
+              decoration: const InputDecoration(
+                labelText: 'Notes (optional)',
+                hintText: 'Anything you want to remember for this visit',
+              ),
+              maxLines: 3,
+            ),
             const SizedBox(height: 32),
             FilledButton(
               onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Saving...' : 'Save Appointment'),
+              child: Text(
+                _saving
+                    ? 'Saving...'
+                    : (_isEditing ? 'Save changes' : 'Save Appointment'),
+              ),
             ),
           ],
         ),
