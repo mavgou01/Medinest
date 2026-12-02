@@ -14,21 +14,28 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
+  final List<int> _versions = [0, 0, 0, 0];
 
-  static const List<Widget> _screens = [
-    HomeScreen(),
-    MedicationsScreen(),
-    AppointmentsScreen(),
-    HealthScreen(),
-  ];
+  void _select(int index) {
+    setState(() {
+      _currentIndex = index;
+      _versions[index]++;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final screens = [
+      HomeScreen(key: ValueKey('home-${_versions[0]}')),
+      MedicationsScreen(key: ValueKey('medications-${_versions[1]}')),
+      AppointmentsScreen(key: ValueKey('appointments-${_versions[2]}')),
+      HealthScreen(key: ValueKey('health-${_versions[3]}')),
+    ];
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _screens),
+      body: IndexedStack(index: _currentIndex, children: screens),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
-        onDestinationSelected: (index) => setState(() => _currentIndex = index),
+        onDestinationSelected: _select,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),

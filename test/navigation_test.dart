@@ -11,13 +11,15 @@ void main() {
 
   testWidgets('starts on the Home tab', (tester) async {
     await tester.pumpWidget(const MediNestApp());
+    await tester.pumpAndSettle();
 
-    expect(find.text('Welcome to MediNest'), findsOneWidget);
+    expect(find.text('Doses today'), findsOneWidget);
     expect(find.byType(NavigationDestination), findsNWidgets(4));
   });
 
   testWidgets('each tab opens its screen', (tester) async {
     await tester.pumpWidget(const MediNestApp());
+    await tester.pumpAndSettle();
 
     await tapTab(tester, 'Medications');
     expect(find.text('My Medications'), findsOneWidget);
@@ -29,11 +31,12 @@ void main() {
     expect(find.text('No measurements yet'), findsOneWidget);
 
     await tapTab(tester, 'Home');
-    expect(find.text('Welcome to MediNest'), findsOneWidget);
+    expect(find.text('Doses today'), findsOneWidget);
   });
 
   testWidgets('highlights the selected tab', (tester) async {
     await tester.pumpWidget(const MediNestApp());
+    await tester.pumpAndSettle();
 
     await tapTab(tester, 'Appointments');
 
