@@ -1,0 +1,129 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:medinest/data/appointment_repository.dart';
+import 'package:medinest/data/dose_log_repository.dart';
+import 'package:medinest/data/medication_repository.dart';
+import 'package:medinest/data/profile_repository.dart';
+import 'package:medinest/models/appointment.dart';
+import 'package:medinest/models/dose_log.dart';
+import 'package:medinest/models/medication.dart';
+import 'package:medinest/models/user_profile.dart';
+import 'package:medinest/screens/home_screen.dart';
+
+class FakeMedicationRepository extends MedicationRepository {
+  FakeMedicationRepository(this.items);
+  final List<Medication> items;
+
+  @override
+  Future<List<Medication>> getAll() async => items;
+}
+
+class FakeAppointmentRepository extends AppointmentRepository {
+  FakeAppointmentRepository(this.items);
+  final List<Appointment> items;
+
+  @override
+  Future<List<Appointment>> getAll() async => items;
+}
+
+class FakeDoseLogRepository extends DoseLogRepository {
+  final List<DoseLog> logs = [];
+
+  @override
+  Future<int> insert(DoseLog log) async {
+    logs.add(log);
+    return logs.length;
+  }
+
+  @override
+  Future<List<DoseLog>> getForDay(DateTime day) async => List.of(logs);
+}
+
+class FakeProfileRepository extends ProfileRepository {
+  FakeProfileRepository(this.profile);
+  final UserProfile? profile;
+
+  @override
+  Future<UserProfile?> get() async => profile;
+}
+
+void main() {
+  DateTime clock() => DateTime(2026, 12, 3, 9, 0);
+
+  void useTallPhone(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+  }
+
+  Widget dashboard({
+    List<Medication> medications = const [],
+    List<Appointment> appointments = const [],
+    UserProfile? profile,
+    FakeDoseLogRepository? logs,
+  }) {
+    return MaterialApp(
+      home: HomeScreen(
+        medicationRepository: FakeMedicationRepository(medications),
+        appointmentRepository: FakeAppointmentRepository(appointments),
+        doseLogRepository: logs ?? FakeDoseLogRepository(),
+        profileRepository: FakeProfileRepository(profile),
+        clock: clock,
+      ),
+    );
+  }
+
+  final metformin = Medication(
+    id: 1,
+    name: 'Metformin',
+    dosage: '500 mg',
+    frequency: MedicationFrequency.daily,
+    times: ['08:00', '20:00'],
+    startDate: DateTime(2026, 12, 1),
+  );
+
+  testWidgets('shows empty states when nothing is saved', (tester) async {
+    useTallPhone(tester);
+    await tester.pumpWidget(dashboard());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Good morning!'), findsOneWidget);
+    expect(find.text('No doses scheduled today.'), findsOneWidget);
+    expect(find.text('No upcoming appointments.'), findsOneWidget);
+    expect(find.text('Complete your health profile'), findsOneWidget);
+  });
+
+  testWidgets('shows the profile, today’s doses and the next appointment', (tester) async {
+    useTallPhone(tester);
+    await tester.pumpWidget(dashboard(
+      medications: [metformin],
+      appointments: [Appointment(doctorName: 'Dr. Georgiou', dateTime: DateTime(2026, 12, 10, 9, 30))],
+      profile: const UserProfile(firstName: 'Maria', lastName: 'Georgiou', bloodType: 'A+', heightCm: 170, weightKg: 65),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Good morning, Maria!'), findsOneWidget);
+    expect(find.text('0 of 2 taken'), findsOneWidget);
+    expect(find.text('08:00'), findsOneWidget);
+    expect(find.text('20:00'), findsOneWidget);
+    expect(find.text('Dr. Georgiou · 10/12/2026 at 09:30'), findsOneWidget);
+    expect(find.text('A+'), findsOneWidget);
+    expect(find.text('22.5'), findsOneWidget);
+  });
+
+  testWidgets('tapping Taken logs the dose and updates the progress', (tester) async {
+    useTallPhone(tester);
+    final logs = FakeDoseLogRepository();
+    await tester.pumpWidget(dashboard(medications: [metformin], logs: logs));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Taken').first);
+    await tester.pumpAndSettle();
+
+    expect(logs.logs, hasLength(1));
+    expect(logs.logs.single.status, DoseStatus.taken);
+    expect(logs.logs.single.scheduledAt, DateTime(2026, 12, 3, 8, 0));
+    expect(find.text('1 of 2 taken'), findsOneWidget);
+  });
+}

@@ -1,24 +1,132 @@
 import 'package:flutter/material.dart';
 
+import '../data/appointment_repository.dart';
+import '../data/dose_log_repository.dart';
+import '../data/medication_repository.dart';
+import '../data/profile_repository.dart';
+import '../models/appointment.dart';
+import '../models/dose_log.dart';
+import '../models/medication.dart';
+import '../models/user_profile.dart';
+import '../utils/date_format.dart';
+import '../utils/dose_schedule.dart';
+import '../widgets/dose_tile.dart';
+import 'add_appointment_screen.dart';
+import 'add_medication_screen.dart';
 import 'profile_screen.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({
+    super.key,
+    this.medicationRepository,
+    this.appointmentRepository,
+    this.doseLogRepository,
+    this.profileRepository,
+    this.clock,
+  });
 
-  Future<void> _openProfile(BuildContext context) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const ProfileScreen()),
-    );
-    if (saved == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile saved')),
+  final MedicationRepository? medicationRepository;
+  final AppointmentRepository? appointmentRepository;
+  final DoseLogRepository? doseLogRepository;
+  final ProfileRepository? profileRepository;
+  final DateTime Function()? clock;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late final MedicationRepository _medications =
+      widget.medicationRepository ?? MedicationRepository();
+  late final AppointmentRepository _appointments =
+      widget.appointmentRepository ?? AppointmentRepository();
+  late final DoseLogRepository _doseLogs =
+      widget.doseLogRepository ?? DoseLogRepository();
+  late final ProfileRepository _profiles =
+      widget.profileRepository ?? ProfileRepository();
+
+  List<ScheduledDose> _doses = [];
+  Appointment? _nextAppointment;
+  UserProfile? _profile;
+  bool _loading = true;
+
+  DateTime _now() => widget.clock?.call() ?? DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final now = _now();
+    var medications = <Medication>[];
+    var logs = <DoseLog>[];
+    var appointments = <Appointment>[];
+    UserProfile? profile;
+    try {
+      medications = await _medications.getAll();
+    } catch (_) {}
+    try {
+      logs = await _doseLogs.getForDay(now);
+    } catch (_) {}
+    try {
+      appointments = await _appointments.getAll();
+    } catch (_) {}
+    try {
+      profile = await _profiles.get();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _doses = dosesForDay(medications, logs, now);
+      _nextAppointment = nextAppointment(appointments, now);
+      _profile = profile;
+      _loading = false;
+    });
+  }
+
+  Future<void> _markDose(ScheduledDose dose, DoseStatus status) async {
+    try {
+      await _doseLogs.insert(
+        DoseLog(
+          medicationId: dose.medication.id!,
+          scheduledAt: dose.time,
+          status: status,
+          loggedAt: _now(),
+        ),
       );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the dose. Please try again.')),
+      );
+      return;
     }
+    await _load();
+  }
+
+  Future<void> _open(Widget screen, String message) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => screen),
+    );
+    if (saved != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    await _load();
+  }
+
+  String _longDate(DateTime date) {
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    return '${days[date.weekday - 1]} ${formatDate(date)}';
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final now = _now();
+    final profile = _profile;
+    final greeting = profile == null
+        ? '${greetingFor(now)}!'
+        : '${greetingFor(now)}, ${profile.firstName}!';
     return Scaffold(
       appBar: AppBar(
         title: const Text('MediNest'),
@@ -26,31 +134,247 @@ class HomeScreen extends StatelessWidget {
           IconButton(
             tooltip: 'My health profile',
             icon: const Icon(Icons.person_outline),
-            onPressed: () => _openProfile(context),
+            onPressed: () => _open(const ProfileScreen(), 'Profile saved'),
           ),
         ],
       ),
-      body: Center(
+      body: _loading
+          ? const SizedBox.shrink()
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(_longDate(now), style: theme.textTheme.labelLarge),
+                  const SizedBox(height: 4),
+                  Text(greeting, style: theme.textTheme.headlineSmall),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _QuickAction(
+                          icon: Icons.medication_outlined,
+                          label: 'Add medication',
+                          onTap: () => _open(const AddMedicationScreen(), 'Medication saved'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _QuickAction(
+                          icon: Icons.event_outlined,
+                          label: 'Add appointment',
+                          onTap: () => _open(const AddAppointmentScreen(), 'Appointment saved'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _DosesCard(
+                    doses: _doses,
+                    onMark: _markDose,
+                  ),
+                  const SizedBox(height: 16),
+                  _NextAppointmentCard(appointment: _nextAppointment),
+                  const SizedBox(height: 16),
+                  _ProfileCard(
+                    profile: profile,
+                    today: now,
+                    onEdit: () => _open(const ProfileScreen(), 'Profile saved'),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.medication_outlined,
-                size: 64,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(height: 16),
-              Text('Welcome to MediNest', style: theme.textTheme.headlineSmall),
+              Icon(icon, color: theme.colorScheme.primary, size: 32),
               const SizedBox(height: 8),
-              const Text(
-                'Your medications, appointments and health in one place.',
-                textAlign: TextAlign.center,
-              ),
+              Text(label, textAlign: TextAlign.center),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DosesCard extends StatelessWidget {
+  const _DosesCard({required this.doses, required this.onMark});
+
+  final List<ScheduledDose> doses;
+  final void Function(ScheduledDose dose, DoseStatus status) onMark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final taken = doses.where((d) => d.status == DoseStatus.taken).length;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Doses today', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            if (doses.isEmpty)
+              const Text('No doses scheduled today.')
+            else ...[
+              Text('$taken of ${doses.length} taken'),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: taken / doses.length,
+                  minHeight: 10,
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final dose in doses)
+                DoseTile(
+                  dose: dose,
+                  onTaken: () => onMark(dose, DoseStatus.taken),
+                  onSkipped: () => onMark(dose, DoseStatus.skipped),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NextAppointmentCard extends StatelessWidget {
+  const _NextAppointmentCard({required this.appointment});
+
+  final Appointment? appointment;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final next = appointment;
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        leading: CircleAvatar(
+          backgroundColor: theme.colorScheme.secondaryContainer,
+          child: Icon(Icons.event, color: theme.colorScheme.onSecondaryContainer),
+        ),
+        title: const Text('Next appointment'),
+        subtitle: Text(
+          next == null
+              ? 'No upcoming appointments.'
+              : '${next.doctorName} · ${formatDate(next.dateTime)} at ${formatTime(next.dateTime)}',
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.profile, required this.today, required this.onEdit});
+
+  final UserProfile? profile;
+  final DateTime today;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final current = profile;
+    if (current == null) {
+      return Card(
+        child: ListTile(
+          contentPadding: const EdgeInsets.all(16),
+          leading: const Icon(Icons.person_outline),
+          title: const Text('Complete your health profile'),
+          subtitle: const Text('Add your blood type, height and weight.'),
+          trailing: TextButton(onPressed: onEdit, child: const Text('Add')),
+        ),
+      );
+    }
+    final bmi = current.bmi;
+    final age = current.ageOn(today);
+    String number(double? value, String unit) =>
+        value == null ? '–' : '${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1)} $unit';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(current.fullName, style: theme.textTheme.titleLarge),
+                ),
+                TextButton(onPressed: onEdit, child: const Text('Edit')),
+              ],
+            ),
+            if (age != null) Text('$age years old'),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                _InfoTile(label: 'Blood type', value: current.bloodType ?? '–'),
+                _InfoTile(label: 'Height', value: number(current.heightCm, 'cm')),
+                _InfoTile(label: 'Weight', value: number(current.weightKg, 'kg')),
+                _InfoTile(label: 'BMI', value: bmi == null ? '–' : bmi.toStringAsFixed(1)),
+              ],
+            ),
+            if (current.allergies != null) ...[
+              const SizedBox(height: 12),
+              Text('Allergies: ${current.allergies}'),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: 140,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: theme.textTheme.labelMedium),
+          const SizedBox(height: 4),
+          Text(value, style: theme.textTheme.titleMedium),
+        ],
       ),
     );
   }
