@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../data/medication_repository.dart';
 import '../models/medication.dart';
 import '../utils/medication_validator.dart';
+import '../widgets/coming_soon.dart';
 
 class AddMedicationScreen extends StatefulWidget {
-  const AddMedicationScreen({super.key, this.repository});
+  const AddMedicationScreen({super.key, this.repository, this.medication});
 
   final MedicationRepository? repository;
+  final Medication? medication;
 
   @override
   State<AddMedicationScreen> createState() => _AddMedicationScreenState();
@@ -15,38 +17,58 @@ class AddMedicationScreen extends StatefulWidget {
 
 class _AddMedicationScreenState extends State<AddMedicationScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _dosageController = TextEditingController();
-  final List<String> _times = [];
+  late final _nameController =
+      TextEditingController(text: widget.medication?.name);
+  late final _dosageController =
+      TextEditingController(text: widget.medication?.dosage);
+  late final _notesController =
+      TextEditingController(text: widget.medication?.notes);
+  late final List<String> _times = List.of(widget.medication?.times ?? []);
   String? _timesError;
   bool _saving = false;
 
   late final MedicationRepository _repository =
       widget.repository ?? MedicationRepository();
 
+  bool get _isEditing => widget.medication != null;
+
   @override
   void dispose() {
     _nameController.dispose();
     _dosageController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
-  Future<void> _addTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: const TimeOfDay(hour: 8, minute: 0),
-    );
-    if (picked == null) return;
-
+  Future<String?> _pickTime(String? current) async {
+    var initial = const TimeOfDay(hour: 8, minute: 0);
+    if (current != null) {
+      final parts = current.split(':');
+      initial = TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+    }
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (picked == null) return null;
     final hour = picked.hour.toString().padLeft(2, '0');
     final minute = picked.minute.toString().padLeft(2, '0');
-    final value = '$hour:$minute';
-    if (_times.contains(value)) return;
+    return '$hour:$minute';
+  }
 
+  Future<void> _addTime() async {
+    final value = await _pickTime(null);
+    if (value == null || _times.contains(value)) return;
     setState(() {
       _times.add(value);
       _times.sort();
       _timesError = null;
+    });
+  }
+
+  Future<void> _changeTime(int index) async {
+    final value = await _pickTime(_times[index]);
+    if (value == null || _times.contains(value)) return;
+    setState(() {
+      _times[index] = value;
+      _times.sort();
     });
   }
 
@@ -62,16 +84,26 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
 
     setState(() => _saving = true);
     final now = DateTime.now();
+    final old = widget.medication;
+    final notes = _notesController.text.trim();
     final medication = Medication(
+      id: old?.id,
       name: _nameController.text.trim(),
       dosage: _dosageController.text.trim(),
-      frequency: MedicationFrequency.daily,
+      frequency: old?.frequency ?? MedicationFrequency.daily,
       times: List.of(_times),
-      startDate: DateTime(now.year, now.month, now.day),
+      startDate: old?.startDate ?? DateTime(now.year, now.month, now.day),
+      endDate: old?.endDate,
+      notes: notes.isEmpty ? null : notes,
+      isActive: old?.isActive ?? true,
     );
 
     try {
-      await _repository.insert(medication);
+      if (_isEditing) {
+        await _repository.update(medication);
+      } else {
+        await _repository.insert(medication);
+      }
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (_) {
@@ -85,66 +117,146 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     }
   }
 
+  Widget _section(String title, List<Widget> children) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 16),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Medication')),
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit Medication' : 'Add Medication'),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Medication name',
-                hintText: 'e.g. Metformin',
+            _section('Medication details', [
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Medication name *',
+                  hintText: 'e.g. Metformin',
+                ),
+                textCapitalization: TextCapitalization.sentences,
+                validator: MedicationValidator.name,
               ),
-              textCapitalization: TextCapitalization.sentences,
-              validator: MedicationValidator.name,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _dosageController,
-              decoration: const InputDecoration(
-                labelText: 'Dosage',
-                hintText: 'e.g. 500 mg',
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _dosageController,
+                decoration: const InputDecoration(
+                  labelText: 'Dosage *',
+                  hintText: 'e.g. 500 mg',
+                ),
+                validator: MedicationValidator.dosage,
               ),
-              validator: MedicationValidator.dosage,
-            ),
-            const SizedBox(height: 24),
-            Text('Intake times', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final time in _times)
-                  InputChip(
-                    label: Text(time),
-                    onDeleted: () => _removeTime(time),
+            ]),
+            _section('Schedule', [
+              SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('Every day')),
+                  ButtonSegment(value: 1, label: Text('Selected weekdays')),
+                ],
+                selected: const {0},
+                onSelectionChanged: (_) =>
+                    showComingSoon(context, 'Selected weekdays'),
+              ),
+              const SizedBox(height: 16),
+              Text('Intake times *', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 8),
+              for (var i = 0; i < _times.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _changeTime(i),
+                          icon: const Icon(Icons.schedule),
+                          label: Text(_times[i]),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove time',
+                        onPressed: () => _removeTime(_times[i]),
+                        icon: Icon(
+                          Icons.delete_outline,
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ],
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _addTime,
-              icon: const Icon(Icons.add_alarm),
-              label: const Text('Add time'),
-            ),
-            if (_timesError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _addTime,
+                  icon: const Icon(Icons.add),
+                  label: Text(_times.isEmpty ? 'Add time' : 'Add another time'),
+                ),
+              ),
+              if (_timesError != null)
+                Text(
                   _timesError!,
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
+              const Divider(height: 24),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Medication reminders'),
+                subtitle: const Text('Get a reminder when a dose is due.'),
+                value: false,
+                onChanged: (_) =>
+                    showComingSoon(context, 'Medication reminders'),
               ),
-            const SizedBox(height: 32),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Saving...' : 'Save'),
+            ]),
+            _section('Notes or instructions (optional)', [
+              TextFormField(
+                controller: _notesController,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Take with food',
+                ),
+                maxLines: 3,
+              ),
+            ]),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: Text(
+                      _saving
+                          ? 'Saving...'
+                          : (_isEditing ? 'Save changes' : 'Save medication'),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

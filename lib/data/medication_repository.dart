@@ -22,4 +22,19 @@ class MedicationRepository {
 
     return rows.map((row) => Medication.fromMap(row)).toList();
   }
+
+  Future<int> update(Medication medication) async {
+    final db = await _helper.database;
+    return db.update(
+      'medications',
+      medication.toMap(),
+      where: 'id = ?',
+      whereArgs: [medication.id],
+    );
+  }
+
+  Future<int> delete(int id) async {
+    final db = await _helper.database;
+    return db.delete('medications', where: 'id = ?', whereArgs: [id]);
+  }
 }
