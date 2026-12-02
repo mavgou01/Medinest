@@ -78,3 +78,13 @@ String greetingFor(DateTime now) {
   if (now.hour < 18) return 'Good afternoon';
   return 'Good evening';
 }
+
+DateTime? nextDoseFor(Medication medication, DateTime now) {
+  for (var offset = 0; offset < 8; offset++) {
+    final day = DateTime(now.year, now.month, now.day + offset);
+    for (final dose in dosesForDay([medication], const [], day)) {
+      if (dose.time.isAfter(now)) return dose.time;
+    }
+  }
+  return null;
+}

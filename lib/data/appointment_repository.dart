@@ -17,4 +17,19 @@ class AppointmentRepository {
     final rows = await db.query('appointments', orderBy: 'date_time ASC');
     return rows.map(Appointment.fromMap).toList();
   }
+
+  Future<int> update(Appointment appointment) async {
+    final db = await _helper.database;
+    return db.update(
+      'appointments',
+      appointment.toMap(),
+      where: 'id = ?',
+      whereArgs: [appointment.id],
+    );
+  }
+
+  Future<int> delete(int id) async {
+    final db = await _helper.database;
+    return db.delete('appointments', where: 'id = ?', whereArgs: [id]);
+  }
 }

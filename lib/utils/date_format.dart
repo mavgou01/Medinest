@@ -7,3 +7,14 @@ String formatDate(DateTime date) {
 String formatTime(DateTime date) {
   return '${twoDigits(date.hour)}:${twoDigits(date.minute)}';
 }
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+String monthShort(DateTime date) => _months[date.month - 1];
+
+String formatLongDate(DateTime date) {
+  return '${date.day} ${monthShort(date)} ${date.year}';
+}

@@ -45,4 +45,35 @@ void main() {
 
     expect(appointments.map((a) => a.doctorName), ['Dr. Sooner', 'Dr. Later']);
   });
+
+  test('update changes a saved appointment', () async {
+    final repository = AppointmentRepository();
+    final id = await repository.insert(
+      Appointment(doctorName: 'Dr. Georgiou', dateTime: DateTime(2026, 12, 10, 9, 30)),
+    );
+
+    await repository.update(
+      Appointment(
+        id: id,
+        doctorName: 'Dr. Georgiou',
+        specialty: 'Cardiology',
+        dateTime: DateTime(2026, 12, 11, 10, 0),
+      ),
+    );
+
+    final appointment = (await repository.getAll()).single;
+    expect(appointment.specialty, 'Cardiology');
+    expect(appointment.dateTime, DateTime(2026, 12, 11, 10, 0));
+  });
+
+  test('delete removes an appointment', () async {
+    final repository = AppointmentRepository();
+    final id = await repository.insert(
+      Appointment(doctorName: 'Dr. Georgiou', dateTime: DateTime(2026, 12, 10, 9, 30)),
+    );
+
+    await repository.delete(id);
+
+    expect(await repository.getAll(), isEmpty);
+  });
 }
