@@ -1,13 +1,35 @@
 import 'package:flutter/material.dart';
 
+import 'profile_screen.dart';
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
+
+  Future<void> _openProfile(BuildContext context) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ProfileScreen()),
+    );
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile saved')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('MediNest')),
+      appBar: AppBar(
+        title: const Text('MediNest'),
+        actions: [
+          IconButton(
+            tooltip: 'My health profile',
+            icon: const Icon(Icons.person_outline),
+            onPressed: () => _openProfile(context),
+          ),
+        ],
+      ),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

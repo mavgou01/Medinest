@@ -7,7 +7,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String databaseName = 'medinest.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
 
   Database? _database;
 
@@ -34,6 +34,7 @@ class DatabaseHelper {
       version: databaseVersion,
       onConfigure: _onConfigure,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -92,6 +93,33 @@ class DatabaseHelper {
     batch.execute(
       'CREATE INDEX idx_measurements_type_date ON measurements (type, measured_at)',
     );
+    _createProfileTable(batch);
     await batch.commit(noResult: true);
+  }
+
+  static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    final batch = db.batch();
+    if (oldVersion < 2) {
+      _createProfileTable(batch);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  static void _createProfileTable(Batch batch) {
+    batch.execute('''
+      CREATE TABLE IF NOT EXISTS profile (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        first_name TEXT NOT NULL,
+        last_name TEXT NOT NULL,
+        date_of_birth TEXT,
+        sex TEXT,
+        blood_type TEXT,
+        height_cm REAL,
+        weight_kg REAL,
+        allergies TEXT,
+        conditions TEXT,
+        emergency_contact TEXT
+      )
+    ''');
   }
 }
