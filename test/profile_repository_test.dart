@@ -83,4 +83,33 @@ void main() {
     await DatabaseHelper.instance.close();
     dir.deleteSync(recursive: true);
   });
+
+  test('upgrading a version 2 database adds the new medication columns and keeps data', () async {
+    final dir = Directory.systemTemp.createTempSync('medinest_test');
+    final path = p.join(dir.path, 'medinest.db');
+
+    final oldDb = await openDatabase(
+      path,
+      version: 2,
+      onCreate: (db, version) async {
+        await db.execute(
+          'CREATE TABLE medications (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)',
+        );
+        await db.execute('CREATE TABLE profile (id INTEGER PRIMARY KEY)');
+        await db.insert('medications', {'name': 'Metformin'});
+      },
+    );
+    await oldDb.close();
+
+    final db = await DatabaseHelper.instance.openAt(path);
+    await db.update('medications', {'days': '1,3', 'pills_left': 10});
+    final medications = await db.query('medications');
+
+    expect(medications.single['name'], 'Metformin');
+    expect(medications.single['days'], '1,3');
+    expect(medications.single['pills_left'], 10);
+
+    await DatabaseHelper.instance.close();
+    dir.deleteSync(recursive: true);
+  });
 }

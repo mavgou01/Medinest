@@ -7,7 +7,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String databaseName = 'medinest.db';
-  static const int databaseVersion = 2;
+  static const int databaseVersion = 3;
 
   Database? _database;
 
@@ -54,7 +54,9 @@ class DatabaseHelper {
         start_date TEXT NOT NULL,
         end_date TEXT,
         notes TEXT,
-        is_active INTEGER NOT NULL DEFAULT 1
+        is_active INTEGER NOT NULL DEFAULT 1,
+        days TEXT,
+        pills_left INTEGER
       )
     ''');
     batch.execute('''
@@ -101,6 +103,10 @@ class DatabaseHelper {
     final batch = db.batch();
     if (oldVersion < 2) {
       _createProfileTable(batch);
+    }
+    if (oldVersion < 3) {
+      batch.execute('ALTER TABLE medications ADD COLUMN days TEXT');
+      batch.execute('ALTER TABLE medications ADD COLUMN pills_left INTEGER');
     }
     await batch.commit(noResult: true);
   }

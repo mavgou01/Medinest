@@ -24,4 +24,15 @@ class DoseLogRepository {
     );
     return rows.map(DoseLog.fromMap).toList();
   }
+
+  Future<List<DoseLog>> getBetween(DateTime start, DateTime end) async {
+    final db = await _helper.database;
+    final rows = await db.query(
+      'dose_logs',
+      where: 'scheduled_at >= ? AND scheduled_at < ?',
+      whereArgs: [start.toIso8601String(), end.toIso8601String()],
+      orderBy: 'scheduled_at DESC',
+    );
+    return rows.map(DoseLog.fromMap).toList();
+  }
 }

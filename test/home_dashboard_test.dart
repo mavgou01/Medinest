@@ -126,4 +126,13 @@ void main() {
     expect(logs.logs.single.scheduledAt, DateTime(2026, 12, 3, 8, 0));
     expect(find.text('1 of 2 taken'), findsOneWidget);
   });
+
+  testWidgets('warns when a medication needs a refill', (tester) async {
+    useTallPhone(tester);
+    await tester.pumpWidget(dashboard(medications: [metformin.withPillsLeft(3)]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Refill soon'), findsOneWidget);
+    expect(find.text('Metformin (3 left)'), findsOneWidget);
+  });
 }

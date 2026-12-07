@@ -25,7 +25,7 @@ bool takesOn(Medication medication, DateTime day) {
   if (end != null && date.isAfter(_dateOnly(end))) return false;
   switch (medication.frequency) {
     case MedicationFrequency.daily:
-      return true;
+      return medication.everyDay || medication.days.contains(date.weekday);
     case MedicationFrequency.weekly:
       return date.weekday == start.weekday;
     case MedicationFrequency.asNeeded:
@@ -87,4 +87,47 @@ DateTime? nextDoseFor(Medication medication, DateTime now) {
     }
   }
   return null;
+}
+
+const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+String scheduleLabel(Medication medication) {
+  if (medication.everyDay) return 'Every day';
+  final days = List.of(medication.days)..sort();
+  return days.map((d) => weekdayNames[d - 1]).join(', ');
+}
+
+const refillThreshold = 5;
+
+bool needsRefill(Medication medication) {
+  final pills = medication.pillsLeft;
+  return medication.isActive && pills != null && pills <= refillThreshold;
+}
+
+class Adherence {
+  const Adherence({required this.taken, required this.total});
+
+  final int taken;
+  final int total;
+
+  int get percent => total == 0 ? 0 : (taken * 100 / total).round();
+}
+
+Adherence adherenceFor(
+  List<Medication> medications,
+  List<DoseLog> logs,
+  DateTime now, {
+  int days = 7,
+}) {
+  var taken = 0;
+  var total = 0;
+  for (var offset = days - 1; offset >= 0; offset--) {
+    final day = DateTime(now.year, now.month, now.day - offset);
+    for (final dose in dosesForDay(medications, logs, day)) {
+      if (dose.time.isAfter(now)) continue;
+      total++;
+      if (dose.status == DoseStatus.taken) taken++;
+    }
+  }
+  return Adherence(taken: taken, total: total);
 }

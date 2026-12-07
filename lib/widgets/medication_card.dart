@@ -70,12 +70,26 @@ class MedicationCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _row(context, 'Schedule', switch (medication.frequency) {
-              MedicationFrequency.daily => 'Every day',
-              MedicationFrequency.weekly => 'Weekly',
-              MedicationFrequency.asNeeded => 'As needed',
-            }),
-            _row(context, 'Time', medication.times.join(', ')),
+            _row(context, 'Schedule', scheduleLabel(medication)),
+            _row(context, 'Times', medication.times.join(', ')),
+            if (medication.endDate != null)
+              _row(context, 'Until', formatLongDate(medication.endDate!)),
+            if (medication.pillsLeft != null)
+              _row(context, 'Pills left', '${medication.pillsLeft}'),
+            if (needsRefill(medication))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Icon(Icons.warning_amber, color: theme.colorScheme.error, size: 18),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Refill soon',
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ],
+                ),
+              ),
             if (next != null)
               _row(
                 context,

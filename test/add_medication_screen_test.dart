@@ -92,13 +92,17 @@ void main() {
     expect(repository.updated?.notes, 'With food');
   });
 
-  testWidgets('placeholder options show a coming soon message', (tester) async {
+  testWidgets('selected weekdays needs at least one day', (tester) async {
     useTallPhone(tester);
     await tester.pumpWidget(const MaterialApp(home: AddMedicationScreen()));
 
     await tester.tap(find.text('Selected weekdays'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mon'), findsOneWidget);
+
+    await tester.tap(find.text('Save medication'));
     await tester.pump();
 
-    expect(find.text('Selected weekdays: coming soon'), findsOneWidget);
+    expect(find.text('Choose at least one day'), findsOneWidget);
   });
 }

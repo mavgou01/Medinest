@@ -46,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
       widget.profileRepository ?? ProfileRepository();
 
   List<ScheduledDose> _doses = [];
+  List<Medication> _refills = [];
   Appointment? _nextAppointment;
   UserProfile? _profile;
   bool _loading = true;
@@ -79,6 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     setState(() {
       _doses = dosesForDay(medications, logs, now);
+      _refills = medications.where(needsRefill).toList();
       _nextAppointment = nextAppointment(appointments, now);
       _profile = profile;
       _loading = false;
@@ -101,6 +103,12 @@ class _HomeScreenState extends State<HomeScreen> {
         const SnackBar(content: Text('Could not save the dose. Please try again.')),
       );
       return;
+    }
+    final pills = dose.medication.pillsLeft;
+    if (status == DoseStatus.taken && pills != null && pills > 0) {
+      try {
+        await _medications.update(dose.medication.withPillsLeft(pills - 1));
+      } catch (_) {}
     }
     await _load();
   }
@@ -169,6 +177,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
+                  if (_refills.isNotEmpty) ...[
+                    _RefillCard(medications: _refills),
+                    const SizedBox(height: 16),
+                  ],
                   _DosesCard(
                     doses: _doses,
                     onMark: _markDose,
@@ -375,6 +387,28 @@ class _InfoTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(value, style: theme.textTheme.titleMedium),
         ],
+      ),
+    );
+  }
+}
+
+class _RefillCard extends StatelessWidget {
+  const _RefillCard({required this.medications});
+
+  final List<Medication> medications;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      color: theme.colorScheme.errorContainer,
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        leading: Icon(Icons.warning_amber, color: theme.colorScheme.onErrorContainer),
+        title: const Text('Refill soon'),
+        subtitle: Text(
+          medications.map((m) => '${m.name} (${m.pillsLeft} left)').join(', '),
+        ),
       ),
     );
   }
