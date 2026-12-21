@@ -36,4 +36,15 @@ void main() {
     );
     expect(formatMeasurement(measurement), '128/82 mmHg');
   });
+
+  test('flags values outside the usual range', () {
+    Measurement m(MeasurementType type, double value, [double? lower]) =>
+        Measurement(type: type, value: value, secondaryValue: lower, measuredAt: DateTime(2026, 12, 5));
+
+    expect(isOutOfRange(m(MeasurementType.bloodPressure, 120, 80)), isFalse);
+    expect(isOutOfRange(m(MeasurementType.bloodPressure, 150, 95)), isTrue);
+    expect(isOutOfRange(m(MeasurementType.glucose, 60)), isTrue);
+    expect(isOutOfRange(m(MeasurementType.heartRate, 72)), isFalse);
+    expect(isOutOfRange(m(MeasurementType.weight, 120)), isFalse);
+  });
 }

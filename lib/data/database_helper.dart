@@ -7,7 +7,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String databaseName = 'medinest.db';
-  static const int databaseVersion = 3;
+  static const int databaseVersion = 4;
 
   Database? _database;
 
@@ -97,6 +97,7 @@ class DatabaseHelper {
       'CREATE INDEX idx_measurements_type_date ON measurements (type, measured_at)',
     );
     _createProfileTable(batch);
+    _createSettingsTable(batch);
     await batch.commit(noResult: true);
   }
 
@@ -108,6 +109,10 @@ class DatabaseHelper {
     if (oldVersion < 3) {
       batch.execute('ALTER TABLE medications ADD COLUMN days TEXT');
       batch.execute('ALTER TABLE medications ADD COLUMN pills_left INTEGER');
+      _createUniqueDoseIndex(batch);
+    }
+    if (oldVersion < 4) {
+      _createSettingsTable(batch);
       _createUniqueDoseIndex(batch);
     }
     await batch.commit(noResult: true);
@@ -129,6 +134,31 @@ class DatabaseHelper {
         emergency_contact TEXT
       )
     ''');
+  }
+
+  static void _createSettingsTable(Batch batch) {
+    batch.execute('''
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> deleteAllData() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final table in [
+        'dose_logs',
+        'medications',
+        'appointments',
+        'measurements',
+        'profile',
+        'settings',
+      ]) {
+        await txn.delete(table);
+      }
+    });
   }
 
   static void _createUniqueDoseIndex(Batch batch) {

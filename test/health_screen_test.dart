@@ -106,4 +106,17 @@ void main() {
     expect(find.text('Please enter a value'), findsOneWidget);
     expect(find.text('Please enter the lower value'), findsOneWidget);
   });
+
+  testWidgets('a high blood pressure is highlighted', (tester) async {
+    useTallPhone(tester);
+    final repository = FakeMeasurementRepository([
+      Measurement(id: 1, type: MeasurementType.bloodPressure, value: 160, secondaryValue: 100, measuredAt: DateTime(2026, 12, 4, 8)),
+    ]);
+
+    await tester.pumpWidget(MaterialApp(home: HealthScreen(repository: repository)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Outside the usual range. Talk to your doctor if this repeats.'), findsOneWidget);
+    expect(find.byTooltip('Out of range'), findsOneWidget);
+  });
 }
