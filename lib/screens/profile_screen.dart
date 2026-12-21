@@ -3,14 +3,23 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../data/database_helper.dart';
 import '../data/profile_repository.dart';
+import '../data/settings_repository.dart';
+import '../services/reminder_scheduler.dart';
 import '../models/user_profile.dart';
 import '../utils/date_format.dart';
 import '../utils/profile_validator.dart';
+import '../widgets/reminder_switch.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, this.repository, this.deleteAllData});
+  const ProfileScreen({
+    super.key,
+    this.repository,
+    this.deleteAllData,
+    this.settings,
+  });
 
   final ProfileRepository? repository;
+  final SettingsRepository? settings;
   final Future<void> Function()? deleteAllData;
 
   @override
@@ -165,6 +174,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
       return;
     }
+    await ReminderScheduler.refresh();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const StartScreen()),
@@ -303,6 +313,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Text(_saving ? 'Saving...' : 'Save Profile'),
                   ),
                   const SizedBox(height: 32),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  Text('Reminders', style: theme.textTheme.titleMedium),
+                  ReminderSwitch(
+                    settingKey: SettingsRepository.doseReminders,
+                    title: 'Medication reminders',
+                    subtitle: 'A notification when each dose is due, and when pills run low.',
+                    settings: widget.settings,
+                  ),
+                  ReminderSwitch(
+                    settingKey: SettingsRepository.appointmentReminders,
+                    title: 'Appointment reminders',
+                    subtitle: '24 hours before each appointment.',
+                    settings: widget.settings,
+                  ),
+                  const SizedBox(height: 16),
                   const Divider(),
                   const SizedBox(height: 8),
                   Text('Privacy', style: theme.textTheme.titleMedium),

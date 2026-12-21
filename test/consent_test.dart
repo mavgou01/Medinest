@@ -77,6 +77,14 @@ void main() {
       expect(await settings.hasConsent(), isTrue);
     });
 
+    test('reminder settings are on by default and can be switched off', () async {
+      final settings = SettingsRepository();
+
+      expect(await settings.getBool(SettingsRepository.doseReminders), isTrue);
+      await settings.setBool(SettingsRepository.doseReminders, false);
+      expect(await settings.getBool(SettingsRepository.doseReminders), isFalse);
+    });
+
     test('deleteAllData empties every table', () async {
       final db = await DatabaseHelper.instance.database;
       await db.insert('appointments', {

@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../data/medication_repository.dart';
+import '../data/settings_repository.dart';
 import '../models/medication.dart';
+import '../services/reminder_scheduler.dart';
 import '../utils/date_format.dart';
 import '../utils/dose_schedule.dart';
 import '../utils/medication_validator.dart';
-import '../widgets/coming_soon.dart';
+import '../widgets/reminder_switch.dart';
 
 class AddMedicationScreen extends StatefulWidget {
-  const AddMedicationScreen({super.key, this.repository, this.medication});
+  const AddMedicationScreen({
+    super.key,
+    this.repository,
+    this.medication,
+    this.settings,
+  });
 
   final MedicationRepository? repository;
+  final SettingsRepository? settings;
   final Medication? medication;
 
   @override
@@ -131,6 +139,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       } else {
         await _repository.insert(medication);
       }
+      ReminderScheduler.refresh();
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (_) {
@@ -299,13 +308,11 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               const Divider(height: 24),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Medication reminders'),
-                subtitle: const Text('Get a reminder when a dose is due.'),
-                value: false,
-                onChanged: (_) =>
-                    showComingSoon(context, 'Medication reminders'),
+              ReminderSwitch(
+                settingKey: SettingsRepository.doseReminders,
+                title: 'Medication reminders',
+                subtitle: 'Get a reminder when a dose is due. Applies to all medications.',
+                settings: widget.settings,
               ),
             ]),
             _section('Refill reminder (optional)', [
