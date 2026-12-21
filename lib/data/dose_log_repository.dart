@@ -24,4 +24,38 @@ class DoseLogRepository {
     );
     return rows.map(DoseLog.fromMap).toList();
   }
+
+  Future<List<DoseLog>> getBetween(DateTime start, DateTime end) async {
+    final db = await _helper.database;
+    final rows = await db.query(
+      'dose_logs',
+      where: 'scheduled_at >= ? AND scheduled_at < ?',
+      whereArgs: [start.toIso8601String(), end.toIso8601String()],
+      orderBy: 'scheduled_at DESC',
+    );
+    return rows.map(DoseLog.fromMap).toList();
+  }
+
+  Future<bool> logDose(DoseLog log, {int? pillsLeft}) async {
+    final db = await _helper.database;
+    return db.transaction((txn) async {
+      final existing = await txn.query(
+        'dose_logs',
+        where: 'medication_id = ? AND scheduled_at = ?',
+        whereArgs: [log.medicationId, log.scheduledAt.toIso8601String()],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) return false;
+      await txn.insert('dose_logs', log.toMap());
+      if (pillsLeft != null) {
+        await txn.update(
+          'medications',
+          {'pills_left': pillsLeft},
+          where: 'id = ?',
+          whereArgs: [log.medicationId],
+        );
+      }
+      return true;
+    });
+  }
 }

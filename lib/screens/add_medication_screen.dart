@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/medication_repository.dart';
 import '../models/medication.dart';
+import '../utils/date_format.dart';
+import '../utils/dose_schedule.dart';
 import '../utils/medication_validator.dart';
 import '../widgets/coming_soon.dart';
 
@@ -23,6 +25,12 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       TextEditingController(text: widget.medication?.dosage);
   late final _notesController =
       TextEditingController(text: widget.medication?.notes);
+  late final _pillsController =
+      TextEditingController(text: widget.medication?.pillsLeft?.toString());
+  late final Set<int> _days = {...?widget.medication?.days};
+  late bool _selectedDays = _days.isNotEmpty;
+  late DateTime? _endDate = widget.medication?.endDate;
+  String? _daysError;
   late final List<String> _times = List.of(widget.medication?.times ?? []);
   String? _timesError;
   bool _saving = false;
@@ -37,6 +45,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     _nameController.dispose();
     _dosageController.dispose();
     _notesController.dispose();
+    _pillsController.dispose();
     super.dispose();
   }
 
@@ -76,11 +85,27 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     setState(() => _times.remove(value));
   }
 
+  Future<void> _pickEndDate() async {
+    final today = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _endDate ?? today.add(const Duration(days: 7)),
+      firstDate: DateTime(today.year, today.month, today.day),
+      lastDate: DateTime(today.year + 5),
+    );
+    if (picked == null) return;
+    setState(() => _endDate = picked);
+  }
+
   Future<void> _save() async {
     final formIsValid = _formKey.currentState!.validate();
     final timesError = MedicationValidator.times(_times);
-    setState(() => _timesError = timesError);
-    if (!formIsValid || timesError != null) return;
+    final daysError = _selectedDays ? MedicationValidator.days(_days) : null;
+    setState(() {
+      _timesError = timesError;
+      _daysError = daysError;
+    });
+    if (!formIsValid || timesError != null || daysError != null) return;
 
     setState(() => _saving = true);
     final now = DateTime.now();
@@ -93,9 +118,11 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       frequency: old?.frequency ?? MedicationFrequency.daily,
       times: List.of(_times),
       startDate: old?.startDate ?? DateTime(now.year, now.month, now.day),
-      endDate: old?.endDate,
+      endDate: _endDate,
       notes: notes.isEmpty ? null : notes,
       isActive: old?.isActive ?? true,
+      days: _selectedDays ? (_days.toList()..sort()) : const [],
+      pillsLeft: int.tryParse(_pillsController.text.trim()),
     );
 
     try {
@@ -167,14 +194,70 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
               ),
             ]),
             _section('Schedule', [
-              SegmentedButton<int>(
+              SegmentedButton<bool>(
                 segments: const [
-                  ButtonSegment(value: 0, label: Text('Every day')),
-                  ButtonSegment(value: 1, label: Text('Selected weekdays')),
+                  ButtonSegment(value: false, label: Text('Every day')),
+                  ButtonSegment(value: true, label: Text('Selected weekdays')),
                 ],
-                selected: const {0},
-                onSelectionChanged: (_) =>
-                    showComingSoon(context, 'Selected weekdays'),
+                selected: {_selectedDays},
+                onSelectionChanged: (value) => setState(() {
+                  _selectedDays = value.first;
+                  _daysError = null;
+                }),
+              ),
+              if (_selectedDays) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var day = 1; day <= 7; day++)
+                      FilterChip(
+                        label: Text(weekdayNames[day - 1]),
+                        selected: _days.contains(day),
+                        onSelected: (selected) => setState(() {
+                          if (selected) {
+                            _days.add(day);
+                          } else {
+                            _days.remove(day);
+                          }
+                          _daysError = null;
+                        }),
+                      ),
+                  ],
+                ),
+                if (_daysError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _daysError!,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 16),
+              Text('Duration', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickEndDate,
+                      icon: const Icon(Icons.event_available),
+                      label: Text(
+                        _endDate == null
+                            ? 'Ongoing (no end date)'
+                            : 'Until ${formatLongDate(_endDate!)}',
+                      ),
+                    ),
+                  ),
+                  if (_endDate != null)
+                    IconButton(
+                      tooltip: 'Remove end date',
+                      onPressed: () => setState(() => _endDate = null),
+                      icon: const Icon(Icons.close),
+                    ),
+                ],
               ),
               const SizedBox(height: 16),
               Text('Intake times *', style: theme.textTheme.labelLarge),
@@ -223,6 +306,18 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                 value: false,
                 onChanged: (_) =>
                     showComingSoon(context, 'Medication reminders'),
+              ),
+            ]),
+            _section('Refill reminder (optional)', [
+              TextFormField(
+                controller: _pillsController,
+                decoration: const InputDecoration(
+                  labelText: 'Pills left',
+                  hintText: 'e.g. 30',
+                  helperText: 'MediNest shows a "Refill soon" warning when $refillThreshold or fewer are left.',
+                ),
+                keyboardType: TextInputType.number,
+                validator: MedicationValidator.pillsLeft,
               ),
             ]),
             _section('Notes or instructions (optional)', [

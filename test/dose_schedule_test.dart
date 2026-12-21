@@ -89,4 +89,74 @@ void main() {
     expect(greetingFor(DateTime(2026, 12, 3, 15)), 'Good afternoon');
     expect(greetingFor(DateTime(2026, 12, 3, 21)), 'Good evening');
   });
+
+  test('a medication on selected weekdays is only taken on those days', () {
+    final medication = Medication(
+      id: 1,
+      name: 'Vitamin D',
+      dosage: '1000 IU',
+      frequency: MedicationFrequency.daily,
+      times: ['09:00'],
+      startDate: DateTime(2026, 11, 30),
+      days: [1, 3, 5],
+    );
+
+    expect(takesOn(medication, DateTime(2026, 11, 30)), isTrue);
+    expect(takesOn(medication, DateTime(2026, 12, 1)), isFalse);
+    expect(takesOn(medication, DateTime(2026, 12, 2)), isTrue);
+    expect(scheduleLabel(medication), 'Mon, Wed, Fri');
+  });
+
+  test('adherence counts taken doses that are already due', () {
+    final medication = _medication(times: const ['08:00', '20:00']);
+    final logs = [
+      DoseLog(
+        medicationId: 1,
+        scheduledAt: DateTime(2026, 12, 2, 8),
+        status: DoseStatus.taken,
+        loggedAt: DateTime(2026, 12, 2, 8, 5),
+      ),
+      DoseLog(
+        medicationId: 1,
+        scheduledAt: DateTime(2026, 12, 3, 8),
+        status: DoseStatus.taken,
+        loggedAt: DateTime(2026, 12, 3, 8, 5),
+      ),
+    ];
+
+    final result = adherenceFor([medication], logs, today, days: 2);
+
+    expect(result.total, 3);
+    expect(result.taken, 2);
+    expect(result.percent, 67);
+  });
+
+  test('needsRefill is true only when few pills are left', () {
+    expect(needsRefill(_medication().withPillsLeft(3)), isTrue);
+    expect(needsRefill(_medication().withPillsLeft(20)), isFalse);
+    expect(needsRefill(_medication()), isFalse);
+  });
+
+  test('editing the times keeps the doses that were already logged', () {
+    final logs = [
+      DoseLog(
+        medicationId: 1,
+        scheduledAt: DateTime(2026, 12, 2, 8),
+        status: DoseStatus.taken,
+        loggedAt: DateTime(2026, 12, 2, 8, 5),
+      ),
+    ];
+    final edited = _medication(times: const ['09:00']);
+
+    final doses = pastDoses([edited], logs, today, days: 2);
+
+    expect(
+      doses.where((d) => d.status == DoseStatus.taken).map((d) => d.time),
+      [DateTime(2026, 12, 2, 8)],
+    );
+    expect(doses.where((d) => d.status == null).map((d) => d.time), [
+      DateTime(2026, 12, 3, 9),
+      DateTime(2026, 12, 2, 9),
+    ]);
+  });
 }

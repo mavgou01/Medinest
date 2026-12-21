@@ -21,4 +21,20 @@ class MedicationValidator {
     }
     return null;
   }
+
+  static String? days(Set<int> days) {
+    if (days.isEmpty) {
+      return 'Choose at least one day';
+    }
+    return null;
+  }
+
+  static String? pillsLeft(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final pills = int.tryParse(value.trim());
+    if (pills == null || pills < 0) {
+      return 'Enter a whole number';
+    }
+    return null;
+  }
 }

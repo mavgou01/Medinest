@@ -46,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
       widget.profileRepository ?? ProfileRepository();
 
   List<ScheduledDose> _doses = [];
+  List<Medication> _refills = [];
   Appointment? _nextAppointment;
   UserProfile? _profile;
   bool _loading = true;
@@ -79,28 +80,43 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     setState(() {
       _doses = dosesForDay(medications, logs, now);
+      _refills = medications.where(needsRefill).toList();
       _nextAppointment = nextAppointment(appointments, now);
       _profile = profile;
       _loading = false;
     });
   }
 
+  final Set<String> _saving = {};
+
   Future<void> _markDose(ScheduledDose dose, DoseStatus status) async {
+    final key = '${dose.medication.id}-${dose.time.toIso8601String()}';
+    if (dose.status != null || !_saving.add(key)) return;
+
+    final pills = dose.medication.pillsLeft;
+    final newPills = status == DoseStatus.taken && pills != null && pills > 0
+        ? pills - 1
+        : null;
     try {
-      await _doseLogs.insert(
+      await _doseLogs.logDose(
         DoseLog(
           medicationId: dose.medication.id!,
           scheduledAt: dose.time,
           status: status,
           loggedAt: _now(),
         ),
+        pillsLeft: newPills,
       );
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save the dose. Please try again.')),
-      );
-      return;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save the dose or update the pill count. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      _saving.remove(key);
     }
     await _load();
   }
@@ -169,6 +185,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
+                  if (_refills.isNotEmpty) ...[
+                    _RefillCard(medications: _refills),
+                    const SizedBox(height: 16),
+                  ],
                   _DosesCard(
                     doses: _doses,
                     onMark: _markDose,
@@ -375,6 +395,28 @@ class _InfoTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(value, style: theme.textTheme.titleMedium),
         ],
+      ),
+    );
+  }
+}
+
+class _RefillCard extends StatelessWidget {
+  const _RefillCard({required this.medications});
+
+  final List<Medication> medications;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      color: theme.colorScheme.errorContainer,
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        leading: Icon(Icons.warning_amber, color: theme.colorScheme.onErrorContainer),
+        title: const Text('Refill soon'),
+        subtitle: Text(
+          medications.map((m) => '${m.name} (${m.pillsLeft} left)').join(', '),
+        ),
       ),
     );
   }

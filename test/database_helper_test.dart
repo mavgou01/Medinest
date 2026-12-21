@@ -119,4 +119,24 @@ void main() {
 
     expect(logs, isEmpty);
   });
+
+  test('saves weekdays and pills left of a medication', () async {
+    final id = await db.insert(
+      'medications',
+      Medication(
+        name: 'Vitamin D',
+        dosage: '1000 IU',
+        frequency: MedicationFrequency.daily,
+        times: ['09:00'],
+        startDate: DateTime(2026, 12, 1),
+        days: [1, 3, 5],
+        pillsLeft: 12,
+      ).toMap(),
+    );
+    final rows = await db.query('medications', where: 'id = ?', whereArgs: [id]);
+    final saved = Medication.fromMap(rows.single);
+
+    expect(saved.days, [1, 3, 5]);
+    expect(saved.pillsLeft, 12);
+  });
 }
