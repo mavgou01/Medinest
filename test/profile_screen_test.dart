@@ -64,4 +64,33 @@ void main() {
     expect(find.text('Georgiou'), findsOneWidget);
     expect(find.text('170'), findsOneWidget);
   });
+
+  testWidgets('delete all data asks for confirmation first', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    var deleted = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProfileScreen(
+          repository: FakeProfileRepository(null),
+          deleteAllData: () async => deleted++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Delete all my data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(deleted, 0);
+
+    await tester.tap(find.text('Delete all my data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete everything'));
+    await tester.pumpAndSettle();
+    expect(deleted, 1);
+  });
 }

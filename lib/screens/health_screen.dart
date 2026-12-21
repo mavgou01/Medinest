@@ -121,7 +121,17 @@ class _HealthScreenState extends State<HealthScreen> {
                 children: [
                   Text('Latest', style: theme.textTheme.labelLarge),
                   const SizedBox(height: 4),
-                  Text(formatMeasurement(latest), style: theme.textTheme.headlineMedium),
+                  Text(
+                    formatMeasurement(latest),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: isOutOfRange(latest) ? theme.colorScheme.error : null,
+                    ),
+                  ),
+                  if (isOutOfRange(latest))
+                    Text(
+                      'Outside the usual range. Talk to your doctor if this repeats.',
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
                   Text(
                     '${formatLongDate(latest.measuredAt)}, ${formatTime(latest.measuredAt)}',
                     style: theme.textTheme.bodySmall,
@@ -150,6 +160,12 @@ class _HealthScreenState extends State<HealthScreen> {
           for (final measurement in ofType)
             Card(
               child: ListTile(
+                leading: isOutOfRange(measurement)
+                    ? Tooltip(
+                        message: 'Out of range',
+                        child: Icon(Icons.warning_amber, color: theme.colorScheme.error),
+                      )
+                    : const Icon(Icons.check_circle_outline),
                 title: Text(formatMeasurement(measurement)),
                 subtitle: Text(
                   [

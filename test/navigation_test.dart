@@ -2,6 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:medinest/app.dart';
+import 'package:medinest/data/settings_repository.dart';
+
+class FakeSettingsRepository extends SettingsRepository {
+  FakeSettingsRepository({this.consented = true});
+
+  bool consented;
+
+  @override
+  Future<bool> hasConsent() async => consented;
+
+  @override
+  Future<void> giveConsent(DateTime when) async => consented = true;
+}
 
 void main() {
   Future<void> tapTab(WidgetTester tester, String label) async {
@@ -10,7 +23,7 @@ void main() {
   }
 
   testWidgets('starts on the Home tab', (tester) async {
-    await tester.pumpWidget(const MediNestApp());
+    await tester.pumpWidget(MediNestApp(settings: FakeSettingsRepository()));
     await tester.pumpAndSettle();
 
     expect(find.text('Doses today'), findsOneWidget);
@@ -18,7 +31,7 @@ void main() {
   });
 
   testWidgets('each tab opens its screen', (tester) async {
-    await tester.pumpWidget(const MediNestApp());
+    await tester.pumpWidget(MediNestApp(settings: FakeSettingsRepository()));
     await tester.pumpAndSettle();
 
     await tapTab(tester, 'Medications');
@@ -35,7 +48,7 @@ void main() {
   });
 
   testWidgets('highlights the selected tab', (tester) async {
-    await tester.pumpWidget(const MediNestApp());
+    await tester.pumpWidget(MediNestApp(settings: FakeSettingsRepository()));
     await tester.pumpAndSettle();
 
     await tapTab(tester, 'Appointments');

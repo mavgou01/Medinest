@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../app.dart';
+import '../data/database_helper.dart';
 import '../data/profile_repository.dart';
 import '../models/user_profile.dart';
 import '../utils/date_format.dart';
 import '../utils/profile_validator.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, this.repository});
+  const ProfileScreen({super.key, this.repository, this.deleteAllData});
 
   final ProfileRepository? repository;
+  final Future<void> Function()? deleteAllData;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -125,6 +128,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SnackBar(content: Text('Could not save your profile. Please try again.')),
       );
     }
+  }
+
+  Future<void> _deleteAll() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete all data?'),
+        content: const Text(
+          'This deletes your profile, medications, dose history, appointments '
+          'and measurements from this phone. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Delete everything'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await (widget.deleteAllData ?? DatabaseHelper.instance.deleteAllData)();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not delete your data. Please try again.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const StartScreen()),
+      (_) => false,
+    );
   }
 
   @override
@@ -256,6 +301,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   FilledButton(
                     onPressed: _saving ? null : _save,
                     child: Text(_saving ? 'Saving...' : 'Save Profile'),
+                  ),
+                  const SizedBox(height: 32),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  Text('Privacy', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'You can remove everything MediNest has stored on this phone.',
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _deleteAll,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                    ),
+                    icon: const Icon(Icons.delete_forever_outlined),
+                    label: const Text('Delete all my data'),
                   ),
                 ],
               ),

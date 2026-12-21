@@ -13,3 +13,20 @@ String formatMeasurement(Measurement measurement) {
       : '${formatNumber(measurement.value)}/${formatNumber(secondary)}';
   return '$value ${measurement.type.unit}';
 }
+
+bool isOutOfRange(Measurement measurement) {
+  final value = measurement.value;
+  switch (measurement.type) {
+    case MeasurementType.bloodPressure:
+      final lower = measurement.secondaryValue;
+      return value >= 140 ||
+          value < 90 ||
+          (lower != null && (lower >= 90 || lower < 60));
+    case MeasurementType.glucose:
+      return value < 70 || value > 180;
+    case MeasurementType.heartRate:
+      return value < 50 || value > 100;
+    case MeasurementType.weight:
+      return false;
+  }
+}

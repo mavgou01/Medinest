@@ -136,4 +136,27 @@ void main() {
     expect(find.text('Bring blood tests'), findsOneWidget);
     expect(find.text('Save changes'), findsOneWidget);
   });
+
+  testWidgets('calendar view shows the appointments of the chosen day', (tester) async {
+    useTallPhone(tester);
+    final repository = FakeAppointmentRepository([
+      Appointment(id: 1, doctorName: 'Dr. Georgiou', dateTime: DateTime(2026, 12, 10, 9, 30)),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(home: AppointmentsScreen(repository: repository, clock: clock)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('No appointments on this day.'), findsOneWidget);
+
+    await tester.tap(find.text('10'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dr. Georgiou'), findsOneWidget);
+  });
 }

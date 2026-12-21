@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../data/appointment_repository.dart';
 import '../models/appointment.dart';
+import '../utils/date_format.dart';
+import '../widgets/appointment_calendar.dart';
 import '../widgets/appointment_card.dart';
-import '../widgets/coming_soon.dart';
 import '../widgets/confirm_delete.dart';
 import '../widgets/empty_state.dart';
 import 'add_appointment_screen.dart';
@@ -24,6 +25,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
   List<Appointment> _appointments = [];
   bool _loading = true;
+  bool _calendar = false;
+  DateTime? _month;
+  DateTime? _selectedDay;
 
   @override
   void initState() {
@@ -116,44 +120,78 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        SegmentedButton<int>(
+        SegmentedButton<bool>(
           segments: const [
             ButtonSegment(
-              value: 0,
+              value: false,
               icon: Icon(Icons.list),
               label: Text('List view'),
             ),
             ButtonSegment(
-              value: 1,
+              value: true,
               icon: Icon(Icons.calendar_month),
               label: Text('Calendar'),
             ),
           ],
-          selected: const {0},
-          onSelectionChanged: (_) => showComingSoon(context, 'Calendar view'),
+          selected: {_calendar},
+          onSelectionChanged: (value) => setState(() => _calendar = value.first),
         ),
-        _sectionTitle('Upcoming appointments', '${upcoming.length} scheduled'),
-        if (upcoming.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(8),
-            child: Text('No upcoming appointments.'),
-          ),
-        for (final appointment in upcoming)
-          AppointmentCard(
-            appointment: appointment,
-            onEdit: () => _openForm(appointment: appointment),
-            onDelete: () => _delete(appointment),
-          ),
-        if (past.isNotEmpty) ...[
-          _sectionTitle('Past appointments', '${past.length}'),
-          for (final appointment in past)
+        if (_calendar)
+          ..._buildCalendar(now)
+        else ...[
+          _sectionTitle('Upcoming appointments', '${upcoming.length} scheduled'),
+          if (upcoming.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('No upcoming appointments.'),
+            ),
+          for (final appointment in upcoming)
             AppointmentCard(
               appointment: appointment,
+              onEdit: () => _openForm(appointment: appointment),
               onDelete: () => _delete(appointment),
             ),
+          if (past.isNotEmpty) ...[
+            _sectionTitle('Past appointments', '${past.length}'),
+            for (final appointment in past)
+              AppointmentCard(
+                appointment: appointment,
+                onDelete: () => _delete(appointment),
+              ),
+          ],
         ],
       ],
     );
+  }
+
+  List<Widget> _buildCalendar(DateTime now) {
+    final month = _month ?? DateTime(now.year, now.month);
+    final selected = _selectedDay ?? DateTime(now.year, now.month, now.day);
+    final onDay = _appointments.where((a) => sameDay(a.dateTime, selected)).toList();
+    return [
+      const SizedBox(height: 16),
+      AppointmentCalendar(
+        month: month,
+        selectedDay: selected,
+        appointments: _appointments,
+        onMonthChanged: (value) => setState(() => _month = value),
+        onDaySelected: (value) => setState(() => _selectedDay = value),
+      ),
+      _sectionTitle(formatDate(selected), '${onDay.length} scheduled'),
+      if (onDay.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(8),
+          child: Text('No appointments on this day.'),
+        ),
+      for (final appointment in onDay)
+        AppointmentCard(
+          appointment: appointment,
+          onEdit: appointment.dateTime.isAfter(now)
+              ? () => _openForm(appointment: appointment)
+              : null,
+          onDelete: () => _delete(appointment),
+        ),
+    ];
   }
 
   @override
