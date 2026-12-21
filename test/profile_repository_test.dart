@@ -63,6 +63,11 @@ void main() {
         await db.execute(
           'CREATE TABLE medications (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)',
         );
+        await db.execute(
+          'CREATE TABLE dose_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+          'medication_id INTEGER NOT NULL, scheduled_at TEXT NOT NULL, '
+          'status TEXT NOT NULL, logged_at TEXT NOT NULL)',
+        );
         await db.insert('medications', {'name': 'Metformin'});
       },
     );
@@ -94,6 +99,11 @@ void main() {
       onCreate: (db, version) async {
         await db.execute(
           'CREATE TABLE medications (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)',
+        );
+        await db.execute(
+          'CREATE TABLE dose_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+          'medication_id INTEGER NOT NULL, scheduled_at TEXT NOT NULL, '
+          'status TEXT NOT NULL, logged_at TEXT NOT NULL)',
         );
         await db.execute('CREATE TABLE profile (id INTEGER PRIMARY KEY)');
         await db.insert('medications', {'name': 'Metformin'});

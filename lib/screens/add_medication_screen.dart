@@ -115,7 +115,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       id: old?.id,
       name: _nameController.text.trim(),
       dosage: _dosageController.text.trim(),
-      frequency: MedicationFrequency.daily,
+      frequency: old?.frequency ?? MedicationFrequency.daily,
       times: List.of(_times),
       startDate: old?.startDate ?? DateTime(now.year, now.month, now.day),
       endDate: _endDate,
@@ -314,7 +314,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Pills left',
                   hintText: 'e.g. 30',
-                  helperText: 'We will remind you when $refillThreshold or fewer are left.',
+                  helperText: 'MediNest shows a "Refill soon" warning when $refillThreshold or fewer are left.',
                 ),
                 keyboardType: TextInputType.number,
                 validator: MedicationValidator.pillsLeft,

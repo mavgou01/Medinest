@@ -52,15 +52,7 @@ class _DoseHistoryState extends State<DoseHistory> {
     final theme = Theme.of(context);
     final now = widget.now;
     final adherence = adherenceFor(widget.medications, logs, now, days: _days);
-    final past = <ScheduledDose>[];
-    for (var offset = 0; offset < _days; offset++) {
-      final day = DateTime(now.year, now.month, now.day - offset);
-      final doses = dosesForDay(widget.medications, logs, day)
-          .where((d) => !d.time.isAfter(now))
-          .toList()
-          .reversed;
-      past.addAll(doses);
-    }
+    final past = pastDoses(widget.medications, logs, now, days: _days);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

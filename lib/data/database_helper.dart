@@ -92,6 +92,7 @@ class DatabaseHelper {
     batch.execute(
       'CREATE INDEX idx_dose_logs_medication ON dose_logs (medication_id)',
     );
+    _createUniqueDoseIndex(batch);
     batch.execute(
       'CREATE INDEX idx_measurements_type_date ON measurements (type, measured_at)',
     );
@@ -107,6 +108,7 @@ class DatabaseHelper {
     if (oldVersion < 3) {
       batch.execute('ALTER TABLE medications ADD COLUMN days TEXT');
       batch.execute('ALTER TABLE medications ADD COLUMN pills_left INTEGER');
+      _createUniqueDoseIndex(batch);
     }
     await batch.commit(noResult: true);
   }
@@ -127,5 +129,16 @@ class DatabaseHelper {
         emergency_contact TEXT
       )
     ''');
+  }
+
+  static void _createUniqueDoseIndex(Batch batch) {
+    batch.execute(
+      'DELETE FROM dose_logs WHERE id NOT IN '
+      '(SELECT MIN(id) FROM dose_logs GROUP BY medication_id, scheduled_at)',
+    );
+    batch.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_dose_logs_unique '
+      'ON dose_logs (medication_id, scheduled_at)',
+    );
   }
 }

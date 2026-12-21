@@ -85,6 +85,21 @@ void main() {
     expect(find.text('Metformin'), findsNothing);
   });
 
+  testWidgets('delete warns that the dose history is deleted too', (tester) async {
+    useTallPhone(tester);
+    final repository = FakeMedicationRepository([_medication(1, 'Metformin')]);
+
+    await tester.pumpWidget(
+      MaterialApp(home: MedicationsScreen(repository: repository, clock: clock)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Its dose history will also be deleted.'), findsOneWidget);
+  });
+
   testWidgets('delete asks for confirmation and removes the medication', (tester) async {
     useTallPhone(tester);
     final repository = FakeMedicationRepository([_medication(1, 'Metformin')]);

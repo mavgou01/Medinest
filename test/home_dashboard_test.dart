@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,6 +31,18 @@ class FakeAppointmentRepository extends AppointmentRepository {
 
 class FakeDoseLogRepository extends DoseLogRepository {
   final List<DoseLog> logs = [];
+  final List<int?> pillUpdates = [];
+  Completer<void>? hold;
+  int calls = 0;
+
+  @override
+  Future<bool> logDose(DoseLog log, {int? pillsLeft}) async {
+    calls++;
+    await hold?.future;
+    logs.add(log);
+    pillUpdates.add(pillsLeft);
+    return true;
+  }
 
   @override
   Future<int> insert(DoseLog log) async {
@@ -134,5 +148,36 @@ void main() {
 
     expect(find.text('Refill soon'), findsOneWidget);
     expect(find.text('Metformin (3 left)'), findsOneWidget);
+  });
+
+  testWidgets('two quick taps on Taken save the dose only once', (tester) async {
+    useTallPhone(tester);
+    final logs = FakeDoseLogRepository()..hold = Completer<void>();
+    await tester.pumpWidget(dashboard(medications: [metformin.withPillsLeft(10)], logs: logs));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Taken').first);
+    await tester.tap(find.text('Taken').first);
+    logs.hold!.complete();
+    await tester.pumpAndSettle();
+
+    expect(logs.calls, 1);
+    expect(logs.pillUpdates, [9]);
+  });
+
+  testWidgets('shows an error when the dose cannot be saved', (tester) async {
+    useTallPhone(tester);
+    final logs = FakeDoseLogRepository()..hold = Completer<void>();
+    await tester.pumpWidget(dashboard(medications: [metformin], logs: logs));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Taken').first);
+    logs.hold!.completeError(Exception('disk full'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Could not save the dose or update the pill count. Please try again.'),
+      findsOneWidget,
+    );
   });
 }

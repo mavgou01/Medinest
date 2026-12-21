@@ -92,6 +92,14 @@ DateTime? nextDoseFor(Medication medication, DateTime now) {
 const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 String scheduleLabel(Medication medication) {
+  switch (medication.frequency) {
+    case MedicationFrequency.weekly:
+      return 'Weekly';
+    case MedicationFrequency.asNeeded:
+      return 'As needed';
+    case MedicationFrequency.daily:
+      break;
+  }
   if (medication.everyDay) return 'Every day';
   final days = List.of(medication.days)..sort();
   return days.map((d) => weekdayNames[d - 1]).join(', ');
@@ -113,21 +121,50 @@ class Adherence {
   int get percent => total == 0 ? 0 : (taken * 100 / total).round();
 }
 
+// History rules:
+// - Taken and skipped doses come from the saved logs, so editing a
+//   medication's days or times never changes them.
+// - Missed doses are estimated from the current schedule: a scheduled time
+//   in the past with no log.
+// - Deleting a medication deletes its logs too (the user asked to remove it).
+List<ScheduledDose> pastDoses(
+  List<Medication> medications,
+  List<DoseLog> logs,
+  DateTime now, {
+  int days = 7,
+}) {
+  final byId = {for (final m in medications) m.id: m};
+  final start = DateTime(now.year, now.month, now.day - (days - 1));
+  final result = <ScheduledDose>[
+    for (final log in logs)
+      if (byId[log.medicationId] != null &&
+          !log.scheduledAt.isBefore(start) &&
+          !log.scheduledAt.isAfter(now))
+        ScheduledDose(
+          medication: byId[log.medicationId]!,
+          time: log.scheduledAt,
+          status: log.status,
+        ),
+  ];
+  for (var offset = 0; offset < days; offset++) {
+    final day = DateTime(now.year, now.month, now.day - offset);
+    for (final dose in dosesForDay(medications, logs, day)) {
+      if (dose.status == null && !dose.time.isAfter(now)) result.add(dose);
+    }
+  }
+  result.sort((a, b) => b.time.compareTo(a.time));
+  return result;
+}
+
 Adherence adherenceFor(
   List<Medication> medications,
   List<DoseLog> logs,
   DateTime now, {
   int days = 7,
 }) {
-  var taken = 0;
-  var total = 0;
-  for (var offset = days - 1; offset >= 0; offset--) {
-    final day = DateTime(now.year, now.month, now.day - offset);
-    for (final dose in dosesForDay(medications, logs, day)) {
-      if (dose.time.isAfter(now)) continue;
-      total++;
-      if (dose.status == DoseStatus.taken) taken++;
-    }
-  }
-  return Adherence(taken: taken, total: total);
+  final doses = pastDoses(medications, logs, now, days: days);
+  return Adherence(
+    taken: doses.where((d) => d.status == DoseStatus.taken).length,
+    total: doses.length,
+  );
 }

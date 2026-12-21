@@ -76,7 +76,11 @@ class _MedicationsScreenState extends State<MedicationsScreen> {
   }
 
   Future<void> _delete(Medication medication) async {
-    final confirmed = await confirmDelete(context, medication.name);
+    final confirmed = await confirmDelete(
+      context,
+      medication.name,
+      detail: 'Its dose history will also be deleted.',
+    );
     if (!confirmed || medication.id == null) return;
 
     await _repository.delete(medication.id!);

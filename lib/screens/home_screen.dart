@@ -87,28 +87,36 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  final Set<String> _saving = {};
+
   Future<void> _markDose(ScheduledDose dose, DoseStatus status) async {
+    final key = '${dose.medication.id}-${dose.time.toIso8601String()}';
+    if (dose.status != null || !_saving.add(key)) return;
+
+    final pills = dose.medication.pillsLeft;
+    final newPills = status == DoseStatus.taken && pills != null && pills > 0
+        ? pills - 1
+        : null;
     try {
-      await _doseLogs.insert(
+      await _doseLogs.logDose(
         DoseLog(
           medicationId: dose.medication.id!,
           scheduledAt: dose.time,
           status: status,
           loggedAt: _now(),
         ),
+        pillsLeft: newPills,
       );
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save the dose. Please try again.')),
-      );
-      return;
-    }
-    final pills = dose.medication.pillsLeft;
-    if (status == DoseStatus.taken && pills != null && pills > 0) {
-      try {
-        await _medications.update(dose.medication.withPillsLeft(pills - 1));
-      } catch (_) {}
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save the dose or update the pill count. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      _saving.remove(key);
     }
     await _load();
   }

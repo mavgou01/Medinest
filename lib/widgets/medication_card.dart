@@ -71,7 +71,7 @@ class MedicationCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             _row(context, 'Schedule', scheduleLabel(medication)),
-            _row(context, 'Times', medication.times.join(', ')),
+            _row(context, 'Time', medication.times.join(', ')),
             if (medication.endDate != null)
               _row(context, 'Until', formatLongDate(medication.endDate!)),
             if (medication.pillsLeft != null)

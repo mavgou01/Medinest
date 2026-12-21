@@ -136,4 +136,27 @@ void main() {
     expect(needsRefill(_medication().withPillsLeft(20)), isFalse);
     expect(needsRefill(_medication()), isFalse);
   });
+
+  test('editing the times keeps the doses that were already logged', () {
+    final logs = [
+      DoseLog(
+        medicationId: 1,
+        scheduledAt: DateTime(2026, 12, 2, 8),
+        status: DoseStatus.taken,
+        loggedAt: DateTime(2026, 12, 2, 8, 5),
+      ),
+    ];
+    final edited = _medication(times: const ['09:00']);
+
+    final doses = pastDoses([edited], logs, today, days: 2);
+
+    expect(
+      doses.where((d) => d.status == DoseStatus.taken).map((d) => d.time),
+      [DateTime(2026, 12, 2, 8)],
+    );
+    expect(doses.where((d) => d.status == null).map((d) => d.time), [
+      DateTime(2026, 12, 3, 9),
+      DateTime(2026, 12, 2, 9),
+    ]);
+  });
 }
