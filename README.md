@@ -11,6 +11,15 @@ MediNest is a Flutter mobile app that helps patients manage medications and dose
 | Marios Avgousti | UI Designer / Frontend Developer |
 | Andreas Nearchou | Full Stack Developer, Scrum Master |
 
+## Try the app (no build needed)
+
+1. Open the latest release: [MediNest v1.0](https://github.com/mavgou01/Medinest/releases/tag/v1.0)
+2. Download `MediNest.apk` on an Android phone.
+3. Open the file and allow "Install unknown apps" when asked.
+4. Open MediNest and accept the privacy notice on first launch.
+
+The app works offline and stores all data on the device only.
+
 ## Tech stack
 
 - Flutter / Dart (Android)
@@ -28,7 +37,7 @@ Run `flutter doctor` and fix any issues it reports before continuing.
 ## Setup
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/mavgou01/Medinest.git
 cd Medinest
 flutter pub get
 ```
