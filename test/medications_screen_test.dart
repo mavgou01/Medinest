@@ -148,4 +148,19 @@ void main() {
     expect(find.text('Taken'), findsOneWidget);
     expect(find.text('Missed'), findsNWidgets(4));
   });
+
+  testWidgets('the empty state button opens the form', (tester) async {
+    useTallPhone(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MedicationsScreen(repository: FakeMedicationRepository([]), clock: clock),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add your first medication'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Medication'), findsOneWidget);
+  });
 }

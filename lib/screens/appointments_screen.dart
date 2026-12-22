@@ -101,10 +101,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       return const SizedBox.shrink();
     }
     if (_appointments.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.event_outlined,
         title: 'No appointments yet',
-        message: 'Tap "Add appointment" to schedule your next doctor visit.',
+        message: 'Keep your doctor visits here and never miss one.',
+        actionLabel: 'Add your first appointment',
+        onAction: () => _openForm(),
       );
     }
 

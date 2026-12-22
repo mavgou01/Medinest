@@ -15,6 +15,7 @@ import '../widgets/dose_tile.dart';
 import 'add_appointment_screen.dart';
 import 'add_medication_screen.dart';
 import 'profile_screen.dart';
+import 'today_doses_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -123,6 +124,22 @@ class _HomeScreenState extends State<HomeScreen> {
     await _load();
   }
 
+  Future<void> _openTodayDoses() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TodayDosesScreen(
+          load: () async {
+            await _load();
+            return _doses;
+          },
+          mark: _markDose,
+          now: _now,
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   Future<void> _open(Widget screen, String message) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => screen),
@@ -193,7 +210,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                   _DosesCard(
                     doses: _doses,
+                    now: now,
                     onMark: _markDose,
+                    onSeeAll: _openTodayDoses,
                   ),
                   const SizedBox(height: 16),
                   _NextAppointmentCard(appointment: _nextAppointment),
@@ -240,15 +259,27 @@ class _QuickAction extends StatelessWidget {
 }
 
 class _DosesCard extends StatelessWidget {
-  const _DosesCard({required this.doses, required this.onMark});
+  const _DosesCard({
+    required this.doses,
+    required this.now,
+    required this.onMark,
+    required this.onSeeAll,
+  });
+
+  static const maxShown = 3;
 
   final List<ScheduledDose> doses;
+  final DateTime now;
   final void Function(ScheduledDose dose, DoseStatus status) onMark;
+  final VoidCallback onSeeAll;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final taken = doses.where((d) => d.status == DoseStatus.taken).length;
+    final pending = doses.where((d) => d.status == null).toList()
+      ..sort((a, b) => a.time.compareTo(b.time));
+    final shown = pending.take(maxShown).toList();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -267,15 +298,36 @@ class _DosesCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: taken / doses.length,
                   minHeight: 10,
+                  semanticsLabel: 'Doses taken today: $taken of ${doses.length}',
                 ),
               ),
               const SizedBox(height: 8),
-              for (final dose in doses)
+              if (pending.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.check_circle, color: theme.colorScheme.primary),
+                      const SizedBox(width: 8),
+                      const Expanded(child: Text('All doses done for today')),
+                    ],
+                  ),
+                ),
+              for (final dose in shown)
                 DoseTile(
                   dose: dose,
+                  overdue: dose.time.isBefore(now),
                   onTaken: () => onMark(dose, DoseStatus.taken),
                   onSkipped: () => onMark(dose, DoseStatus.skipped),
                 ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: onSeeAll,
+                  icon: const Icon(Icons.list_alt),
+                  label: Text("See all today's doses (${doses.length})"),
+                ),
+              ),
             ],
           ],
         ),

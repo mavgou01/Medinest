@@ -187,7 +187,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final theme = Theme.of(context);
     final dateOfBirth = _dateOfBirth;
     return Scaffold(
-      appBar: AppBar(title: const Text('My Health Profile')),
+      appBar: AppBar(title: const Text('My Profile')),
       body: _loading
           ? const SizedBox.shrink()
           : Form(
