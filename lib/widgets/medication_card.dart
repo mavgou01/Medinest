@@ -23,10 +23,17 @@ class MedicationCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: theme.textTheme.bodySmall),
-          const Spacer(),
-          Text(value, style: theme.textTheme.bodyMedium),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              style: theme.textTheme.bodyMedium,
+              textAlign: TextAlign.end,
+            ),
+          ),
         ],
       ),
     );
@@ -81,7 +88,7 @@ class MedicationCard extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
                   children: [
-                    Icon(Icons.warning_amber, color: theme.colorScheme.error, size: 18),
+                    Icon(Icons.warning_amber, color: theme.colorScheme.error, size: 18, semanticLabel: 'Warning'),
                     const SizedBox(width: 6),
                     Text(
                       'Refill soon',

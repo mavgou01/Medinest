@@ -12,6 +12,7 @@ import 'package:medinest/models/dose_log.dart';
 import 'package:medinest/models/medication.dart';
 import 'package:medinest/models/user_profile.dart';
 import 'package:medinest/screens/home_screen.dart';
+import 'package:medinest/widgets/dose_tile.dart';
 
 class FakeMedicationRepository extends MedicationRepository {
   FakeMedicationRepository(this.items);
@@ -179,5 +180,51 @@ void main() {
       find.text('Could not save the dose or update the pill count. Please try again.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('shows at most 3 doses and a link to all of them', (tester) async {
+    useTallPhone(tester);
+    final medications = [
+      for (var i = 1; i <= 5; i++)
+        Medication(
+          id: i,
+          name: 'Medicine $i',
+          dosage: '10 mg',
+          frequency: MedicationFrequency.daily,
+          times: ['08:00', '20:00'],
+          startDate: DateTime(2026, 12, 1),
+        ),
+    ];
+    await tester.pumpWidget(dashboard(medications: medications));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DoseTile), findsNWidgets(3));
+    expect(find.text('Overdue'), findsNWidgets(3));
+    expect(find.text("See all today's doses (10)"), findsOneWidget);
+
+    await tester.tap(find.text("See all today's doses (10)"));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Today's doses"), findsOneWidget);
+    expect(find.text('Morning'), findsOneWidget);
+    expect(find.text('Evening'), findsOneWidget);
+  });
+
+  testWidgets('says when all doses of the day are done', (tester) async {
+    useTallPhone(tester);
+    final logs = FakeDoseLogRepository();
+    for (final hour in [8, 20]) {
+      logs.logs.add(DoseLog(
+        medicationId: 1,
+        scheduledAt: DateTime(2026, 12, 3, hour),
+        status: DoseStatus.taken,
+        loggedAt: DateTime(2026, 12, 3, 9),
+      ));
+    }
+    await tester.pumpWidget(dashboard(medications: [metformin], logs: logs));
+    await tester.pumpAndSettle();
+
+    expect(find.text('All doses done for today'), findsOneWidget);
+    expect(find.byType(DoseTile), findsNothing);
   });
 }

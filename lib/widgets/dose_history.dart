@@ -123,11 +123,11 @@ class _StatusIcon extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     switch (status) {
       case DoseStatus.taken:
-        return Icon(Icons.check_circle, color: colors.primary);
+        return Icon(Icons.check_circle, color: colors.primary, semanticLabel: 'Taken');
       case DoseStatus.skipped:
-        return Icon(Icons.remove_circle_outline, color: colors.outline);
+        return Icon(Icons.remove_circle_outline, color: colors.outline, semanticLabel: 'Skipped');
       case null:
-        return Icon(Icons.error_outline, color: colors.error);
+        return Icon(Icons.error_outline, color: colors.error, semanticLabel: 'Missed');
     }
   }
 }

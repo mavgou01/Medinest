@@ -76,10 +76,12 @@ class _HealthScreenState extends State<HealthScreen> {
   Widget _buildBody() {
     if (_loading) return const SizedBox.shrink();
     if (_measurements.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.monitor_heart_outlined,
         title: 'No measurements yet',
         message: 'Your blood pressure, glucose, weight and heart rate will appear here.',
+        actionLabel: 'Add your first measurement',
+        onAction: _add,
       );
     }
 
@@ -163,9 +165,13 @@ class _HealthScreenState extends State<HealthScreen> {
                 leading: isOutOfRange(measurement)
                     ? Tooltip(
                         message: 'Out of range',
-                        child: Icon(Icons.warning_amber, color: theme.colorScheme.error),
+                        child: Icon(
+                          Icons.warning_amber,
+                          color: theme.colorScheme.error,
+                          semanticLabel: 'Out of range',
+                        ),
                       )
-                    : const Icon(Icons.check_circle_outline),
+                    : const Icon(Icons.check_circle_outline, semanticLabel: 'In range'),
                 title: Text(formatMeasurement(measurement)),
                 subtitle: Text(
                   [

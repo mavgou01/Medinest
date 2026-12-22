@@ -6,22 +6,31 @@ class EmptyState extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.message,
+    this.actionLabel,
+    this.onAction,
   });
 
   final IconData icon;
   final String title;
   final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final label = actionLabel;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 64, color: theme.colorScheme.primary),
+            CircleAvatar(
+              radius: 44,
+              backgroundColor: theme.colorScheme.primaryContainer,
+              child: Icon(icon, size: 44, color: theme.colorScheme.onPrimaryContainer),
+            ),
             const SizedBox(height: 16),
             Text(
               title,
@@ -34,6 +43,14 @@ class EmptyState extends StatelessWidget {
               style: theme.textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
+            if (label != null && onAction != null) ...[
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                onPressed: onAction,
+                icon: const Icon(Icons.add),
+                label: Text(label),
+              ),
+            ],
           ],
         ),
       ),

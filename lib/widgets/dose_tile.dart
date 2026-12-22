@@ -10,9 +10,13 @@ class DoseTile extends StatelessWidget {
     required this.dose,
     required this.onTaken,
     required this.onSkipped,
+    this.overdue = false,
   });
 
+  static const overdueColor = Color(0xFFB45309);
+
   final ScheduledDose dose;
+  final bool overdue;
   final VoidCallback onTaken;
   final VoidCallback onSkipped;
 
@@ -20,6 +24,8 @@ class DoseTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final status = dose.status;
+    final name = dose.medication.name;
+    final time = formatTime(dose.time);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -33,7 +39,7 @@ class DoseTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              formatTime(dose.time),
+              time,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium?.copyWith(
                 color: theme.colorScheme.onPrimaryContainer,
@@ -45,21 +51,45 @@ class DoseTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(dose.medication.name, style: theme.textTheme.titleMedium),
+                Text(name, style: theme.textTheme.titleMedium),
                 Text(dose.medication.dosage),
+                if (overdue && status == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.schedule, size: 16, color: overdueColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Overdue',
+                          style: theme.textTheme.labelLarge?.copyWith(color: overdueColor),
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 if (status == null)
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      Expanded(
-                        child: FilledButton(
+                      Semantics(
+                        button: true,
+                        label: 'Mark $name at $time as taken',
+                        excludeSemantics: true,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
                           onPressed: onTaken,
-                          child: const Text('Taken'),
+                          icon: const Icon(Icons.check),
+                          label: const Text('Taken'),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
+                      Semantics(
+                        button: true,
+                        label: 'Mark $name at $time as skipped',
+                        excludeSemantics: true,
                         child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(120, 48)),
                           onPressed: onSkipped,
                           child: const Text('Skipped'),
                         ),

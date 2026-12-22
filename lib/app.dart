@@ -17,6 +17,10 @@ class MediNestApp extends StatelessWidget {
       title: 'MediNest',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.6,
+        child: child!,
+      ),
       home: StartScreen(settings: settings),
     );
   }

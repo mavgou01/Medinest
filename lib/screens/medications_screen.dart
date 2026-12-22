@@ -5,6 +5,7 @@ import '../data/medication_repository.dart';
 import '../models/medication.dart';
 import '../widgets/confirm_delete.dart';
 import '../widgets/dose_history.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/medication_card.dart';
 import 'add_medication_screen.dart';
 
@@ -176,20 +177,13 @@ class _MedicationsScreenState extends State<MedicationsScreen> {
           final medications = snapshot.data ?? [];
 
           if (medications.isEmpty) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.medication_outlined, size: 64),
-                  SizedBox(height: 16),
-                  Text(
-                    'No medications yet',
-                    style: TextStyle(fontSize: 20),
-                  ),
-                  SizedBox(height: 8),
-                  Text('Tap Add medication to add your first one.'),
-                ],
-              ),
+            return EmptyState(
+              icon: Icons.medication_outlined,
+              title: 'No medications yet',
+              message: 'Add the medicines you take and MediNest will show '
+                  'your doses for each day.',
+              actionLabel: 'Add your first medication',
+              onAction: () => _openForm(),
             );
           }
 
