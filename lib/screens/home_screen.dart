@@ -8,6 +8,7 @@ import '../models/appointment.dart';
 import '../models/dose_log.dart';
 import '../models/medication.dart';
 import '../models/user_profile.dart';
+import '../services/reminder_scheduler.dart';
 import '../utils/date_format.dart';
 import '../utils/dose_schedule.dart';
 import '../widgets/dose_tile.dart';
@@ -107,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         pillsLeft: newPills,
       );
+      ReminderScheduler.refresh();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

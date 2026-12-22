@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../data/appointment_repository.dart';
+import '../data/settings_repository.dart';
 import '../models/appointment.dart';
+import '../services/reminder_scheduler.dart';
 import '../utils/appointment_validator.dart';
 import '../utils/date_format.dart';
-import '../widgets/coming_soon.dart';
+import '../widgets/reminder_switch.dart';
 
 class AddAppointmentScreen extends StatefulWidget {
-  const AddAppointmentScreen({super.key, this.repository, this.appointment});
+  const AddAppointmentScreen({
+    super.key,
+    this.repository,
+    this.appointment,
+    this.settings,
+  });
 
   final AppointmentRepository? repository;
+  final SettingsRepository? settings;
   final Appointment? appointment;
 
   @override
@@ -107,6 +115,7 @@ class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
       } else {
         await _repository.insert(appointment);
       }
+      ReminderScheduler.refresh();
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (_) {
@@ -177,13 +186,11 @@ class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
                 ),
               ),
             const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Appointment reminder'),
-              subtitle: const Text('Remind me 24 hours before.'),
-              value: false,
-              onChanged: (_) =>
-                  showComingSoon(context, 'Appointment reminders'),
+            ReminderSwitch(
+              settingKey: SettingsRepository.appointmentReminders,
+              title: 'Appointment reminders',
+              subtitle: 'Remind me 24 hours before. Applies to all appointments.',
+              settings: widget.settings,
             ),
             const SizedBox(height: 8),
             TextFormField(

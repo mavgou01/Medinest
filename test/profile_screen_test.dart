@@ -66,7 +66,7 @@ void main() {
   });
 
   testWidgets('delete all data asks for confirmation first', (tester) async {
-    tester.view.physicalSize = const Size(1080, 4200);
+    tester.view.physicalSize = const Size(1080, 5200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     var deleted = 0;

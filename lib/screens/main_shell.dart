@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/reminder_scheduler.dart';
 import 'appointments_screen.dart';
 import 'health_screen.dart';
 import 'home_screen.dart';
@@ -16,7 +17,14 @@ class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   final List<int> _versions = [0, 0, 0, 0];
 
+  @override
+  void initState() {
+    super.initState();
+    ReminderScheduler.refresh();
+  }
+
   void _select(int index) {
+    ReminderScheduler.refresh();
     setState(() {
       _currentIndex = index;
       _versions[index]++;
